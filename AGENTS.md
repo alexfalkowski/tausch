@@ -4,23 +4,15 @@ This repository is a small Go CLI + library that stubs command execution output 
 
 ## Shared guidance
 
-Use `bin/AGENTS.md` for shared skills and cross-repository defaults.
+Use [bin/AGENTS.md](bin/AGENTS.md) for shared skills and cross-repository defaults.
 
-## Quick start (local)
+## Local workflow
 
-### Prereqs
+Use the Go toolchain specified in `go.mod`. For a fresh checkout, follow the
+submodule setup in [README.md](README.md). Once `bin/` is initialized, use
+`make submodule` to synchronize it and `make help` to discover available targets.
 
-- Go toolchain details live in `go.mod`.
-- Some Make targets come from the `bin/` git submodule (see `.gitmodules`). If
-  targets fail with missing files, initialize the submodule first. Use
-  `make submodule` once the shared checkout is present; see `bin/AGENTS.md` for
-  fresh-clone bootstrap details.
-
-```bash
-make submodule
-```
-
-### Common workflow
+Common checks from the repository root follow this sequence.
 
 ```bash
 make dep
@@ -30,110 +22,13 @@ make specs
 make fuzzes
 ```
 
-Notes:
-- The specs expect the `tausch` binary to exist for `exec/exec_test.go`, so run
-  `make build` first when needed.
-- Do not add a local `specs` target or `specs` prerequisite in this Makefile;
-  `specs` is owned by the shared `bin/build/make/go.mak` fragment. CI encodes
-  the required `make build` before `make specs` ordering.
+Run `make build` before `make specs` because `exec/exec_test.go` invokes the
+`tausch` binary built in the repository root. The shared `bin/build/make/go.mak`
+fragment owns `specs` and its prerequisites. Keep the build-before-specs order
+in CI and contributor instructions.
 
-## Essential commands
-
-### Build
-
-- Build the CLI binary in repo root:
-
-```bash
-make build
-```
-
-The root `Makefile` owns the `build` target.
-
-### Dependencies
-
-Provided by `bin/build/make/go.mak`, which the root `Makefile` includes:
-
-```bash
-make dep
-make tidy
-make vendor
-make download
-```
-
-### Test
-
-- Repository specs:
-
-```bash
-make specs
-```
-
-Provided by `bin/build/make/go.mak`.
-
-### Lint / format
-
-- Lint (runs field alignment + golangci-lint via the `bin/` submodule wrappers):
-
-```bash
-make lint
-```
-
-- Auto-fix (where supported):
-
-```bash
-make fix-lint
-```
-
-- Format:
-
-```bash
-make format
-```
-
-Lint configuration lives in `.golangci.yml`.
-
-### Security
-
-- Run the repository security target:
-
-```bash
-make sec
-```
-
-Provided by `bin/build/make/go.mak`.
-
-### Coverage
-
-`make specs` generates the coverage profile under `test/reports/`; the coverage
-target renders that profile. Build the current CLI and generate a fresh profile
-before rendering coverage:
-
-```bash
-make build
-make specs
-make coverage
-```
-
-Provided by `bin/build/make/go.mak`.
-
-There are also helpers:
-
-```bash
-make html-coverage
-make func-coverage
-```
-
-### Misc (only if you see them used)
-
-These targets exist in `bin/build/make/go.mak` but may require optional
-external tools:
-
-- `make codecov-upload`
-- `make benchmark` / `make benchmark-pprof`
-- `make create-diagram`
-- `make create-certs`
-- `make analyse`
-- `make cost`
+Run `make coverage` after `make specs` generates a fresh profile under
+`test/reports/`.
 
 ## Project structure
 
@@ -205,16 +100,11 @@ Tests in `exec/exec_test.go` rely on the `tausch` binary being present (either v
 
 ## CI / release
 
-- CircleCI config: `.circleci/config.yml` wraps the core local validation sequence (`make dep`, `make lint`, `make sec`, `make build`, `make specs`, `make benchmarks`, `make fuzzes`, `make coverage`) with CI setup, cleanup, cache, and upload steps.
+- The [CircleCI configuration](.circleci/config.yml) defines the full validation sequence.
 - GoReleaser config: `.goreleaser.yml`.
 
 ## Gotchas
 
-- **Submodule dependency**: Many `make` targets (lint/specs/coverage/sec/clean/etc.) are defined in `bin/build/make/*.mak` and call scripts under `bin/`. Ensure `bin/` submodule is initialized.
-- **Tests require built binary**: specs need the `tausch` binary in the repo
-  root, so run `make build` first when needed. Do not override or extend the
-  shared `specs` target locally; keep the build-before-specs ordering in
-  workflow guidance and CI.
 - **Command name matching**: command lookup is string-based (joined args after
   `--`). Shell spacing or quoting that produces the same argument tokens does
   not matter. Only differences that change the derived string, such as case
